@@ -8,7 +8,13 @@ import Categories from './Categories';
 const { Header, Content } = Layout;
 const { Title } = Typography;
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+// Use environment variable for API URL, default to localhost for development
+// In production (Railway), this will be empty string since frontend and backend are same origin
+// Check if VITE_API_URL is explicitly set (even if empty string), otherwise use localhost
+const API_URL =
+    import.meta.env.VITE_API_URL !== undefined
+        ? import.meta.env.VITE_API_URL
+        : 'http://localhost:8000';
 
 export default function App() {
     const [refreshTrigger, setRefreshTrigger] = useState(0);
