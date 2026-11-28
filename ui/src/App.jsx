@@ -1,25 +1,76 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { Layout, Typography, Card, message } from 'antd';
 import './globals.css';
 import Todos from './Todos';
 import CreateTodo from './CreateTodo';
+import Categories from './Categories';
 
-const API_URL = 'http://localhost:8000';
+const { Header, Content } = Layout;
+const { Title } = Typography;
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
 export default function App() {
     const [refreshTrigger, setRefreshTrigger] = useState(0);
+    const [categories, setCategories] = useState([]);
+    const [categoryRefreshTrigger, setCategoryRefreshTrigger] = useState(0);
 
     function refreshTodos() {
         setRefreshTrigger((prev) => prev + 1);
     }
+
+    function refreshCategories() {
+        setCategoryRefreshTrigger((prev) => prev + 1);
+        refreshTodos();
+    }
+
+    useEffect(() => {
+        async function fetchCategories() {
+            try {
+                const response = await fetch(`${API_URL}/categories`);
+
+                if (!response.ok) {
+                    throw new Error('Failed to load categories.');
+                }
+
+                const data = await response.json();
+                setCategories(data);
+            } catch (error) {
+                message.error(error.message || 'Unable to load categories.');
+            }
+        }
+
+        fetchCategories();
+    }, [categoryRefreshTrigger]);
+
     return (
-        <>
-            <header>
-                <h1>TODO List</h1>
-            </header>
-            <main>
-                <Todos API_URL={API_URL} refreshTrigger={refreshTrigger} />
-                <CreateTodo API_URL={API_URL} onTodoCreated={refreshTodos} />
-            </main>
-        </>
+        <Layout className="app-layout">
+            <Header className="app-header">
+                <Title level={2} className="app-title">
+                    TODO List
+                </Title>
+            </Header>
+
+            <Content className="app-content">
+                <Card className="app-card">
+                    <Todos API_URL={API_URL} refreshTrigger={refreshTrigger} />
+                </Card>
+
+                <Card className="app-card">
+                    <Categories
+                        API_URL={API_URL}
+                        onCategoriesChanged={refreshCategories}
+                    />
+                </Card>
+
+                <Card className="app-card">
+                    <CreateTodo
+                        API_URL={API_URL}
+                        categories={categories}
+                        onTodoCreated={refreshTodos}
+                    />
+                </Card>
+            </Content>
+        </Layout>
     );
 }

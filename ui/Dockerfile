@@ -5,10 +5,10 @@ FROM node:20-slim
 WORKDIR /app
 
 # Copy package files
-COPY package.json ./
+COPY package.json package-lock.json ./
 
-# Install dependencies
-RUN npm install
+# Install dependencies from the lockfile
+RUN npm ci
 
 # Copy application code
 COPY . .
@@ -16,5 +16,5 @@ COPY . .
 # Expose the port Vite runs on
 EXPOSE 5173
 
-# Default command (can be overridden in docker-compose.yaml)
+# Default command
 CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
