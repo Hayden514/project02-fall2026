@@ -1,102 +1,65 @@
 body {
-    font-family: Arial, Helvetica, sans-serif;
     margin: 0;
-    padding: 0;
-    background-color: #f0f0f0;
+    font-family:
+        -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue',
+        Arial, sans-serif;
+    background: #f5f7fb;
+    color: #1f2937;
 }
 
-header {
-    background-color: hotpink;
-    color: black;
-    padding: 10px;
-    text-align: center;
+#app {
+    min-height: 100vh;
 }
 
-main {
-    max-width: 600px;
-    margin: 30px auto;
-    padding: 20px;
+.app-layout {
+    min-height: 100vh;
+    background: #f5f7fb;
 }
 
-.todos-container {
-    max-width: 600px;
-    margin: 30px auto;
-    padding: 20px;
-    border: dashed 3px hotpink;
-}
-
-ul {
-    list-style-type: none;
-    padding: 0;
-    margin: 0;
-}
-
-li {
+.app-header {
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    margin-bottom: 10px;
-    padding: 10px;
-    background-color: #fff;
-    border-radius: 5px;
-    line-height: 1.4rem;
+    justify-content: center;
+    height: 88px;
+    padding: 0 24px;
+    background: #ffffff;
+    border-bottom: 1px solid #e5e7eb;
 }
 
-span {
-    font-weight: bold;
-    color: black;
-    background-color: hotpink;
-    padding: 2px 5px;
-    border-radius: 5px;
-}
-.form-container {
-    max-width: 600px;
-    margin: 30px auto;
-    padding: 20px;
-    background-color: #fff;
-    border-radius: 5px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
+.app-title {
+    margin: 0 !important;
+    color: #1d4ed8 !important;
 }
 
-.form-container input {
-    padding: 10px;
-    border: 1px solid #ccc;
-    border-radius: 5px;
-    font-size: 16px;
+.app-content {
+    width: 100%;
+    max-width: 960px;
+    margin: 32px auto;
+    padding: 0 24px;
 }
 
-.form-container button {
-    padding: 10px 20px;
-    background-color: hotpink;
-    color: black;
-    border: none;
-    border-radius: 5px;
-    cursor: pointer;
-    font-size: 16px;
-    font-weight: bold;
+.app-card {
+    margin-bottom: 24px;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    box-shadow: none;
 }
 
-.form-container button:hover {
-    background-color: #ff69b4;
-}
-button {
-    padding: 5px 10px;
-    background-color: #ff4444;
-    color: white;
-    border: none;
-    border-radius: 3px;
-    cursor: pointer;
+.app-card .ant-card-body {
+    padding: 24px;
 }
 
-button:hover {
-    background-color: #cc0000;
-}
+@media (max-width: 600px) {
+    .app-header {
+        height: 72px;
+    }
 
-.side-note {
-    font-size: 12px;
-    color: #666;
-    font-style: italic;
-    margin-top: 10px;
+    .app-content {
+        margin: 20px auto;
+        padding: 0 16px;
+    }
+
+    .app-card .ant-card-body {
+        padding: 16px;
+    }
 }

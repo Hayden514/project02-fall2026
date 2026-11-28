@@ -24,11 +24,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.future import select
 from sqlalchemy.orm import sessionmaker
 
-from models import Base, Todo
+from models import Base, Category, Todo
 
 # Step 2: Load environment variables from .env file
 load_dotenv()
@@ -76,6 +77,7 @@ class TodoBase(BaseModel):
     title: str
     description: Optional[str] = None
     completed: bool = False
+    category_id: Optional[int] = None
 
 
 class TodoCreate(TodoBase):
@@ -90,6 +92,7 @@ class TodoUpdate(BaseModel):
     title: Optional[str] = None
     description: Optional[str] = None
     completed: Optional[bool] = None
+    category_id: Optional[int] = None
 
 
 class TodoResponse(TodoBase):
@@ -101,6 +104,33 @@ class TodoResponse(TodoBase):
 
     # This tells Pydantic to automatically convert SQLAlchemy models
     # (like our Todo model) into this Pydantic model
+    class Config:
+        from_attributes = True
+
+
+class CategoryBase(BaseModel):
+    """Common fields for categories"""
+
+    name: str
+    description: Optional[str] = None
+
+
+class CategoryCreate(CategoryBase):
+    """Schema for creating a category"""
+
+
+class CategoryUpdate(BaseModel):
+    """Schema for updating a category"""
+
+    name: Optional[str] = None
+    description: Optional[str] = None
+
+
+class CategoryResponse(CategoryBase):
+    """Category data returned by the API"""
+
+    id: int
+
     class Config:
         from_attributes = True
 
@@ -147,6 +177,103 @@ app.add_middleware(
 # IMPORTANT: API routes must be defined BEFORE the SPA catch-all route
 
 
+# CATEGORY: Create a new category
+@app.post("/categories", response_model=CategoryResponse, status_code=201)
+async def create_category(category: CategoryCreate, db: AsyncSession = Depends(get_db)):
+    """Create a new category and return the saved category."""
+    db_category = Category(
+        name=category.name,
+        description=category.description,
+    )
+
+    db.add(db_category)
+    await db.commit()
+    await db.refresh(db_category)
+
+    return db_category
+
+
+# CATEGORY: Get all categories
+@app.get("/categories", response_model=List[CategoryResponse])
+async def get_all_categories(db: AsyncSession = Depends(get_db)):
+    """Return all categories from the database."""
+    result = await db.execute(select(Category))
+    categories = result.scalars().all()
+    return categories
+
+
+# CATEGORY: Get a category by ID
+@app.get("/categories/{category_id}", response_model=CategoryResponse)
+async def get_category(category_id: int, db: AsyncSession = Depends(get_db)):
+    """Return one category, or 404 if it does not exist."""
+    result = await db.execute(select(Category).where(Category.id == category_id))
+    category = result.scalar_one_or_none()
+
+    if category is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Category with ID {category_id} not found",
+        )
+
+    return category
+
+
+# CATEGORY: Update an existing category
+@app.patch("/categories/{category_id}", response_model=CategoryResponse)
+async def patch_category(
+    category_id: int,
+    category_update: CategoryUpdate,
+    db: AsyncSession = Depends(get_db),
+):
+    """Update the provided fields of a category."""
+    result = await db.execute(select(Category).where(Category.id == category_id))
+    db_category = result.scalar_one_or_none()
+
+    if db_category is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Category with ID {category_id} not found",
+        )
+
+    update_data = category_update.model_dump(exclude_unset=True)
+
+    if "name" in update_data and update_data["name"] is None:
+        raise HTTPException(
+            status_code=422,
+            detail="Category name cannot be null",
+        )
+
+    for field, value in update_data.items():
+        setattr(db_category, field, value)
+
+    await db.commit()
+    await db.refresh(db_category)
+
+    return db_category
+
+
+# CATEGORY: Delete a category without deleting its todos
+@app.delete("/categories/{category_id}", status_code=204)
+async def delete_category(category_id: int, db: AsyncSession = Depends(get_db)):
+    """Delete a category and leave its todos uncategorized."""
+    result = await db.execute(select(Category).where(Category.id == category_id))
+    db_category = result.scalar_one_or_none()
+
+    if db_category is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Category with ID {category_id} not found",
+        )
+
+    # Preserve todos by removing their category assignment first.
+    await db.execute(
+        update(Todo).where(Todo.category_id == category_id).values(category_id=None)
+    )
+
+    await db.delete(db_category)
+    await db.commit()
+
+
 # READ: Get all todos
 @app.get("/todos", response_model=List[TodoResponse])
 async def get_all_todos(db: AsyncSession = Depends(get_db)):
@@ -191,6 +318,7 @@ async def create_todo(todo: TodoCreate, db: AsyncSession = Depends(get_db)):
         title=todo.title,
         description=todo.description,
         completed=todo.completed,
+        category_id=todo.category_id,
     )
 
     # Add it to the database session
