@@ -18,6 +18,7 @@ export default function Todos({ API_URL, refreshTrigger }) {
     const [todoList, setTodoList] = useState([]);
     const [categories, setCategories] = useState([]);
     const [selectedCategory, setSelectedCategory] = useState('all');
+    const [selectedSort, setSelectedSort] = useState('newest');
     const [loading, setLoading] = useState(true);
 
     const fetchTodos = useCallback(async () => {
@@ -86,30 +87,66 @@ export default function Todos({ API_URL, refreshTrigger }) {
         return category ? category.name : 'Uncategorized';
     }
 
+    const sortedTodos = [...todoList].sort((a, b) => {
+        if (selectedSort === 'title') {
+            return (a.title || '').localeCompare(b.title || '');
+        }
+
+        const dateA = new Date(a.created_at).getTime();
+        const dateB = new Date(b.created_at).getTime();
+
+        if (selectedSort === 'oldest') {
+            return dateA - dateB;
+        }
+
+        return dateB - dateA;
+    });
+
     return (
         <div className="todos-container">
             <Title level={4}>My TODOs</Title>
 
-            <Select
-                value={selectedCategory}
-                onChange={setSelectedCategory}
-                style={{ width: '100%', maxWidth: 300, marginBottom: 16 }}
-                options={[
-                    { value: 'all', label: 'All Categories' },
-                    { value: 'uncategorized', label: 'Uncategorized' },
-                    ...categories.map((category) => ({
-                        value: String(category.id),
-                        label: category.name,
-                    })),
-                ]}
-            />
+            <div
+                style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: 12,
+                    marginBottom: 16,
+                }}
+            >
+                <Select
+                    value={selectedCategory}
+                    onChange={setSelectedCategory}
+                    style={{ width: '100%', maxWidth: 300 }}
+                    options={[
+                        { value: 'all', label: 'All Categories' },
+                        { value: 'uncategorized', label: 'Uncategorized' },
+                        ...categories.map((category) => ({
+                            value: String(category.id),
+                            label: category.name,
+                        })),
+                    ]}
+                />
+
+                <Select
+                    value={selectedSort}
+                    onChange={setSelectedSort}
+                    aria-label="Sort TODOs"
+                    style={{ width: '100%', maxWidth: 220 }}
+                    options={[
+                        { value: 'newest', label: 'Newest First' },
+                        { value: 'oldest', label: 'Oldest First' },
+                        { value: 'title', label: 'Title (A–Z)' },
+                    ]}
+                />
+            </div>
 
             <Spin spinning={loading}>
                 {todoList.length === 0 && !loading ? (
                     <Empty description="No TODOs found for this category." />
                 ) : (
                     <List
-                        dataSource={todoList}
+                        dataSource={sortedTodos}
                         itemLayout="horizontal"
                         renderItem={(todo) => (
                             <List.Item
