@@ -274,15 +274,27 @@ async def delete_category(category_id: int, db: AsyncSession = Depends(get_db)):
     await db.commit()
 
 
-# READ: Get all todos
+# READ: Get all todos, with optional category filtering
 @app.get("/todos", response_model=List[TodoResponse])
-async def get_all_todos(db: AsyncSession = Depends(get_db)):
+async def get_all_todos(
+    category_id: Optional[int] = None,
+    uncategorized: bool = False,
+    db: AsyncSession = Depends(get_db),
+):
     """
-    Get all todos from the database.
+    Get todos, optionally filtered by category.
 
-    Returns: A list of all todos in the database
+    - category_id: Return todos assigned to this category.
+    - uncategorized: Return todos without a category.
     """
-    result = await db.execute(select(Todo))
+    statement = select(Todo)
+
+    if uncategorized:
+        statement = statement.where(Todo.category_id.is_(None))
+    elif category_id is not None:
+        statement = statement.where(Todo.category_id == category_id)
+
+    result = await db.execute(statement)
     todos = result.scalars().all()
     return todos
 
