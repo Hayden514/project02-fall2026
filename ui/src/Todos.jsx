@@ -8,6 +8,7 @@ import {
     Spin,
     Typography,
     message,
+    Select,
 } from 'antd';
 import { DeleteOutlined } from '@ant-design/icons';
 
@@ -16,14 +17,23 @@ const { Text, Title } = Typography;
 export default function Todos({ API_URL, refreshTrigger }) {
     const [todoList, setTodoList] = useState([]);
     const [categories, setCategories] = useState([]);
+    const [selectedCategory, setSelectedCategory] = useState('all');
     const [loading, setLoading] = useState(true);
 
     const fetchTodos = useCallback(async () => {
         setLoading(true);
 
         try {
+            let todosUrl = `${API_URL}/todos`;
+
+            if (selectedCategory === 'uncategorized') {
+                todosUrl += '?uncategorized=true';
+            } else if (selectedCategory !== 'all') {
+                todosUrl += `?category_id=${encodeURIComponent(selectedCategory)}`;
+            }
+
             const [todosResponse, categoriesResponse] = await Promise.all([
-                fetch(`${API_URL}/todos`),
+                fetch(todosUrl),
                 fetch(`${API_URL}/categories`),
             ]);
 
@@ -47,7 +57,7 @@ export default function Todos({ API_URL, refreshTrigger }) {
         } finally {
             setLoading(false);
         }
-    }, [API_URL]);
+    }, [API_URL, selectedCategory]);
 
     useEffect(() => {
         fetchTodos();
@@ -80,9 +90,23 @@ export default function Todos({ API_URL, refreshTrigger }) {
         <div className="todos-container">
             <Title level={4}>My TODOs</Title>
 
+            <Select
+                value={selectedCategory}
+                onChange={setSelectedCategory}
+                style={{ width: '100%', maxWidth: 300, marginBottom: 16 }}
+                options={[
+                    { value: 'all', label: 'All Categories' },
+                    { value: 'uncategorized', label: 'Uncategorized' },
+                    ...categories.map((category) => ({
+                        value: String(category.id),
+                        label: category.name,
+                    })),
+                ]}
+            />
+
             <Spin spinning={loading}>
                 {todoList.length === 0 && !loading ? (
-                    <Empty description="No TODOs yet. Create one below!" />
+                    <Empty description="No TODOs found for this category." />
                 ) : (
                     <List
                         dataSource={todoList}
