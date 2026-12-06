@@ -9,6 +9,7 @@ import {
     Typography,
     message,
     Select,
+    Input,
 } from 'antd';
 import { DeleteOutlined } from '@ant-design/icons';
 
@@ -19,6 +20,8 @@ export default function Todos({ API_URL, refreshTrigger }) {
     const [categories, setCategories] = useState([]);
     const [selectedCategory, setSelectedCategory] = useState('all');
     const [selectedSort, setSelectedSort] = useState('newest');
+    const [searchQuery, setSearchQuery] = useState('');
+    const [selectedStatus, setSelectedStatus] = useState('all');
     const [loading, setLoading] = useState(true);
 
     const fetchTodos = useCallback(async () => {
@@ -102,6 +105,21 @@ export default function Todos({ API_URL, refreshTrigger }) {
         return dateB - dateA;
     });
 
+    const filteredTodos = sortedTodos.filter((todo) => {
+        const query = searchQuery.trim().toLowerCase();
+        const matchesSearch =
+            !query ||
+            (todo.title || '').toLowerCase().includes(query) ||
+            (todo.description || '').toLowerCase().includes(query);
+
+        const matchesStatus =
+            selectedStatus === 'all' ||
+            (selectedStatus === 'completed' && todo.completed) ||
+            (selectedStatus === 'in-progress' && !todo.completed);
+
+        return matchesSearch && matchesStatus;
+    });
+
     return (
         <div className="todos-container">
             <Title level={4}>My TODOs</Title>
@@ -114,6 +132,15 @@ export default function Todos({ API_URL, refreshTrigger }) {
                     marginBottom: 16,
                 }}
             >
+                <Input
+                    placeholder="Search TODOs by title or description"
+                    aria-label="Search TODOs"
+                    value={searchQuery}
+                    onChange={(event) => setSearchQuery(event.target.value)}
+                    allowClear
+                    style={{ width: '100%', maxWidth: 300 }}
+                />
+
                 <Select
                     value={selectedCategory}
                     onChange={setSelectedCategory}
@@ -125,6 +152,18 @@ export default function Todos({ API_URL, refreshTrigger }) {
                             value: String(category.id),
                             label: category.name,
                         })),
+                    ]}
+                />
+
+                <Select
+                    value={selectedStatus}
+                    onChange={setSelectedStatus}
+                    aria-label="Filter TODOs by completion status"
+                    style={{ width: '100%', maxWidth: 220 }}
+                    options={[
+                        { value: 'all', label: 'All Statuses' },
+                        { value: 'completed', label: 'Completed' },
+                        { value: 'in-progress', label: 'In Progress' },
                     ]}
                 />
 
@@ -142,11 +181,11 @@ export default function Todos({ API_URL, refreshTrigger }) {
             </div>
 
             <Spin spinning={loading}>
-                {todoList.length === 0 && !loading ? (
-                    <Empty description="No TODOs found for this category." />
+                {filteredTodos.length === 0 && !loading ? (
+                    <Empty description="No TODOs match your search or filters." />
                 ) : (
                     <List
-                        dataSource={sortedTodos}
+                        dataSource={filteredTodos}
                         itemLayout="horizontal"
                         renderItem={(todo) => (
                             <List.Item
