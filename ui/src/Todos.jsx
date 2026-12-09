@@ -23,6 +23,8 @@ export default function Todos({ API_URL, refreshTrigger }) {
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedStatus, setSelectedStatus] = useState('all');
     const [loading, setLoading] = useState(true);
+    const [currentPage, setCurrentPage] = useState(1);
+    const [pageSize, setPageSize] = useState(5);
 
     const fetchTodos = useCallback(async () => {
         setLoading(true);
@@ -90,6 +92,101 @@ export default function Todos({ API_URL, refreshTrigger }) {
         return category ? category.name : 'Uncategorized';
     }
 
+    function exportTodosToCSV() {
+        const headers = [
+            'ID',
+            'Title',
+            'Description',
+            'Completed',
+            'Category',
+            'Due Date',
+            'Created At',
+            'Updated At',
+        ];
+
+        const escapeCSV = (value) => {
+            const text = String(value ?? '');
+            return `"${text.replace(/"/g, '""')}"`;
+        };
+
+        const rows = todoList.map((todo) => [
+            todo.id,
+            todo.title,
+            todo.description,
+            todo.completed ? 'Completed' : 'In Progress',
+            getCategoryName(todo.category_id),
+            todo.due_date,
+            todo.created_at,
+            todo.updated_at,
+        ]);
+
+        const csv = [headers, ...rows]
+            .map((row) => row.map(escapeCSV).join(','))
+            .join('\r\n');
+
+        const blob = new Blob(['\uFEFF', csv], {
+            type: 'text/csv;charset=utf-8;',
+        });
+
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `todos_${new Date().toISOString().slice(0, 10)}.csv`;
+
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+
+        message.success('TODOs exported successfully!');
+    }
+
+    function getDueDateInfo(todo) {
+        if (!todo.due_date) {
+            return {
+                label: 'No Due Date',
+                color: 'default',
+            };
+        }
+
+        const [year, month, day] = todo.due_date.split('-').map(Number);
+        const dueDate = new Date(year, month - 1, day);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        const daysUntilDue = Math.round(
+            (dueDate.getTime() - today.getTime()) / (24 * 60 * 60 * 1000)
+        );
+
+        const formattedDate = dueDate.toLocaleDateString();
+
+        if (todo.completed) {
+            return {
+                label: `Due: ${formattedDate}`,
+                color: 'default',
+            };
+        }
+
+        if (daysUntilDue < 0) {
+            return {
+                label: `Overdue · ${formattedDate}`,
+                color: 'error',
+            };
+        }
+
+        if (daysUntilDue <= 3) {
+            return {
+                label: `Due Soon · ${formattedDate}`,
+                color: 'warning',
+            };
+        }
+
+        return {
+            label: `Due: ${formattedDate}`,
+            color: 'default',
+        };
+    }
+
     const sortedTodos = [...todoList].sort((a, b) => {
         if (selectedSort === 'title') {
             return (a.title || '').localeCompare(b.title || '');
@@ -120,9 +217,44 @@ export default function Todos({ API_URL, refreshTrigger }) {
         return matchesSearch && matchesStatus;
     });
 
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [selectedCategory, selectedSort, searchQuery, selectedStatus]);
+
+    useEffect(() => {
+        const totalPages = Math.max(
+            1,
+            Math.ceil(filteredTodos.length / pageSize)
+        );
+
+        if (currentPage > totalPages) {
+            setCurrentPage(totalPages);
+        }
+    }, [filteredTodos.length, pageSize, currentPage]);
+
     return (
         <div className="todos-container">
-            <Title level={4}>My TODOs</Title>
+            <div
+                style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: 12,
+                    marginBottom: 16,
+                }}
+            >
+                <Title level={4} style={{ margin: 0 }}>
+                    My TODOs
+                </Title>
+                <Button
+                    type="primary"
+                    onClick={exportTodosToCSV}
+                    disabled={todoList.length === 0}
+                >
+                    Export CSV
+                </Button>
+            </div>
 
             <div
                 style={{
@@ -186,6 +318,22 @@ export default function Todos({ API_URL, refreshTrigger }) {
                 ) : (
                     <List
                         dataSource={filteredTodos}
+                        pagination={{
+                            current: currentPage,
+                            pageSize,
+                            total: filteredTodos.length,
+                            showSizeChanger: true,
+                            pageSizeOptions: ['5', '10', '20'],
+                            showTotal: (total, range) =>
+                                `${range[0]}-${range[1]} of ${total} TODOs`,
+                            onChange: (page, newPageSize) => {
+                                setCurrentPage(page);
+                                if (newPageSize !== pageSize) {
+                                    setPageSize(newPageSize);
+                                    setCurrentPage(1);
+                                }
+                            },
+                        }}
                         itemLayout="horizontal"
                         renderItem={(todo) => (
                             <List.Item
@@ -243,6 +391,14 @@ export default function Todos({ API_URL, refreshTrigger }) {
                                                     {getCategoryName(
                                                         todo.category_id
                                                     )}
+                                                </Tag>
+                                                <Tag
+                                                    color={
+                                                        getDueDateInfo(todo)
+                                                            .color
+                                                    }
+                                                >
+                                                    {getDueDateInfo(todo).label}
                                                 </Tag>
                                             </div>
                                         </div>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Form, Input, Select, Button, message } from 'antd';
+import { Form, Input, Select, Button, DatePicker, message } from 'antd';
 
 export default function CreateTodo({
     API_URL,
@@ -21,6 +21,9 @@ export default function CreateTodo({
                     description: values.description?.trim() || '',
                     completed: false,
                     category_id: values.category_id ?? null,
+                    due_date: values.due_date
+                        ? values.due_date.format('YYYY-MM-DD')
+                        : null,
                 }),
             });
 
@@ -93,6 +96,16 @@ export default function CreateTodo({
                         >
                             Create TODO
                         </Button>
+                    </Form.Item>
+                </div>
+
+                <div className="create-todo-row">
+                    <Form.Item name="due_date" className="create-todo-title">
+                        <DatePicker
+                            style={{ width: '100%' }}
+                            format="YYYY-MM-DD"
+                            placeholder="Due Date (Optional)"
+                        />
                     </Form.Item>
                 </div>
             </Form>

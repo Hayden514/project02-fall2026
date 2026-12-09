@@ -4,6 +4,7 @@ import './globals.css';
 import Todos from './Todos';
 import CreateTodo from './CreateTodo';
 import Categories from './Categories';
+import Statistics from './Statistics';
 
 const { Header, Content } = Layout;
 const { Title } = Typography;
@@ -58,6 +59,8 @@ export default function App() {
             </Header>
 
             <Content className="app-content">
+                <Statistics API_URL={API_URL} refreshTrigger={refreshTrigger} />
+
                 <Card className="app-card">
                     <Todos API_URL={API_URL} refreshTrigger={refreshTrigger} />
                 </Card>

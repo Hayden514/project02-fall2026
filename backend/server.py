@@ -15,7 +15,7 @@ HOW IT WORKS:
 
 # Step 1: Import what we need
 import os
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import List, Optional
 
 from dotenv import load_dotenv
@@ -24,7 +24,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
-from sqlalchemy import update
+from sqlalchemy import case, func, update
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.future import select
 from sqlalchemy.orm import sessionmaker
@@ -78,6 +78,7 @@ class TodoBase(BaseModel):
     description: Optional[str] = None
     completed: bool = False
     category_id: Optional[int] = None
+    due_date: Optional[date] = None
 
 
 class TodoCreate(TodoBase):
@@ -93,6 +94,7 @@ class TodoUpdate(BaseModel):
     description: Optional[str] = None
     completed: Optional[bool] = None
     category_id: Optional[int] = None
+    due_date: Optional[date] = None
 
 
 class TodoResponse(TodoBase):
@@ -274,6 +276,44 @@ async def delete_category(category_id: int, db: AsyncSession = Depends(get_db)):
     await db.commit()
 
 
+# STATISTICS: Get dashboard summary
+@app.get("/statistics")
+async def get_statistics(db: AsyncSession = Depends(get_db)):
+    """Return aggregate TODO statistics for the dashboard."""
+    today = datetime.utcnow().date()
+    week_start = datetime.combine(
+        today - timedelta(days=today.weekday()),
+        datetime.min.time(),
+    )
+
+    statement = select(
+        func.count(Todo.id).label("total"),
+        func.coalesce(func.sum(case((Todo.completed.is_(True), 1), else_=0)), 0).label(
+            "completed"
+        ),
+        func.coalesce(func.sum(case((Todo.completed.is_(False), 1), else_=0)), 0).label(
+            "incomplete"
+        ),
+        func.coalesce(
+            func.sum(case((Todo.created_at >= week_start, 1), else_=0)), 0
+        ).label("created_this_week"),
+    )
+
+    result = await db.execute(statement)
+    row = result.one()
+
+    total = int(row.total or 0)
+    completed = int(row.completed or 0)
+
+    return {
+        "total": total,
+        "completed": completed,
+        "incomplete": int(row.incomplete or 0),
+        "created_this_week": int(row.created_this_week or 0),
+        "completion_rate": round(completed / total * 100, 1) if total else 0,
+    }
+
+
 # READ: Get all todos, with optional category filtering
 @app.get("/todos", response_model=List[TodoResponse])
 async def get_all_todos(
@@ -331,6 +371,7 @@ async def create_todo(todo: TodoCreate, db: AsyncSession = Depends(get_db)):
         description=todo.description,
         completed=todo.completed,
         category_id=todo.category_id,
+        due_date=todo.due_date,
     )
 
     # Add it to the database session
